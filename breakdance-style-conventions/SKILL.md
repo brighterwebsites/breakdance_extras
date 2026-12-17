@@ -39,6 +39,10 @@ Hero and section background images are always an image element (§25), never CSS
 - `fetchpriority` and `decoding` (sync/async) can be set appropriately
 - lazy loading is explicitly turned **off** in the element's design settings for above-the-fold/hero images
 
+**LiteSpeed lazy load is on across the fleet, and it ignores Breakdance's setting.** LSCWP lazy-loads the hero anyway and strips its `fetchpriority`. Add the class `wmu-preview-img` to every hero / above-the-fold image. It's already in LSCWP's default "Lazy Load Image Class Name Excludes" list, so it works with no LiteSpeed config change. Verify on the rendered front end that the hero `<img>` has no `data-src`/`litespeed-loading` attribute and still carries `fetchpriority="high"` (stated by Vanessa 2026-12-16).
+
+**Above-the-fold sections: the background image goes last in the DOM.** When an image is used as the background of a hero / ATF section, the image element (and any overlay) must be the last child of the section, after the H1, lede and CTAs. Stack it behind the content with CSS (`position:absolute; inset:0` plus `z-index`), not with source order. Reason and full recipe: §37 (stated again by Vanessa 2026-12-15).
+
 Hard rule, no exceptions.
 
 ## 4. Hero fonts — max 2 font files
@@ -325,6 +329,10 @@ Stated by Vanessa 2026-10-07. Phone, email, business name and similar facts live
 
 Stated by Vanessa 2026-10-07: placeholder and real images go in Breakdance's fundamental Image element (the AI-preferred image element; confirm its slug with `get-element-slugs`, and check which element `html-to-page` maps a plain `<img>` to, on first use per site), never as a CSS background (§3) or a custom wrapper. Placeholders are real `<img>` elements with final dimensions, `alt` and loading/fetchpriority set, so replacing one later is only a media swap.
 
+`html-to-page` maps a plain `<img>` to, on first use per site), never as a CSS background (§3) or a custom wrapper. Placeholders are real `<img>` elements with final dimensions, `alt` and loading/fetchpriority set, so replacing one later is only a media swap.
+
+`html-to-page` maps a plain `<img>` to `EssentialElements\FImage` (confirmed on Armstrong, 2026-10-07), but as `from: url` with **`lazy_load: true`**, whatever `loading` attribute the HTML had. Afterwards, re-point every image to the media library with `edit-post` (`content.image = {from: "media_library", media: {id}, alt: "from_media_library", lazy_load: false}` for above-the-fold images, `true` below), and clear the leftover `width`/`height` attributes. The library form gives srcset and real alt text.
+
 ## 26. `html-to-page` stores `&` as the literal text `&amp;`
 
 Confirmed 2026-10-08 on Brighter Websites: any `&` in `html-to-page` markup, typed raw or as `&amp;`, is saved into the element's text as the five characters `&amp;`. Browsers still display "&", so the front end looks right, but the builder field shows `&amp;` and a later hand edit can double-escape it.
@@ -344,3 +352,132 @@ Confirmed 2026-10-08 on Brighter Websites: a media-library image in the Fundamen
 **When an image sits in a grid or column,** add a `sizes` entry in the element's attributes (`settings.advanced.attributes`) that matches the layout, e.g. `(max-width: 1023px) 50vw, 25vw` for a 4-up grid that drops to 2-up at tablet portrait. It replaces the default cleanly (verified with `preview-element`; no duplicate attribute). Full-width heroes keep the default.
 
 Also: a `get-post-tree` snapshot of `media.alt` can be stale or empty. Check the rendered `alt` with `preview-element` before reporting missing alt text.
+
+## 29. Fonts — use Breakdance's family names, and font variables must be `font_family` type
+
+Learned on Armstrong, 2026-10-07. The heading font silently fell back to a serif, for three stacked reasons:
+- **The family name must match Breakdance's list** (`plugins/breakdance/plugin/fonts/integrations/google-fonts/google-font-list.json`). Google renamed some families. "Big Shoulders Display" is now **"Big Shoulders"** (variable, opsz axis), and the old name loads nothing. When a font doesn't load, check the list before anything else.
+- **A token holding a font must be a `font_family` variable** (value `gfont-<slug>`, e.g. `gfont-bigshoulders`), not `text`. A `:root { --ff-heading: 'X' }` passed to `insert-stylesheet` can register it as text, and then Breakdance never adds the font to its dependency list. Fix or create it with `insert-css-variables` (`type: "font_family"`); re-importing the same name through `insert-stylesheet` does not change its type. Check with `get-css-variables` (the `type` field).
+- **SCOS sites: the Site Essentials Tweaks module must be on** or no Google Font loads at all. Legacy brighter-core strips every `fonts.googleapis.com` link unconditionally, and only the Tweaks module unschedules that. Enable Tweaks with `remove_google_fonts` off. See the new-wp-site skill.
+
+Breakdance's Google Fonts URL requests every weight and style of a static family (Barlow: 18 files). Self-hosting, or a filter on `breakdance_google_fonts_url`, is a Stage 6 performance item.
+
+## 30. Shortcodes don't run inside FText / FTextLink — use the PHP dynamic field
+
+Text typed into a Fundamental text or link (`[site_copyright]`, `[business_info setting="…"]`) renders literally. Bind it instead: `text` = `[breakdance_dynamic field='phpreturn' params='{"code":"return some_function();"}']` plus `text_dynamic_meta` (same for `url` with `url_dynamic_meta`). Call the shortcode's PHP callback directly (`brighterweb_business_info_shortcode(array("setting" => "phone_number"))`, `brighterwebsites_copyright_notice(array())`): `do_shortcode("[…]")` inside the shortcode would break it on the `]`.
+
+Quoting inside `params`: use JSON-escaped double quotes for PHP strings and `'` for an apostrophe. A raw single quote ends the `params='…'` attribute. `sms:` links: use `?body=`, because the `&` in `?&body=` gets double-escaped to `&amp;amp;`. Verify with `preview-post` (rendered href), never by reading the stored value.
+
+## 31. A `display: none` base kills grid/flex properties set at that breakpoint
+
+When a class's base breakpoint is `display: none` and a smaller breakpoint switches it to `display: grid` (a phone-only bar), Breakdance does not emit the base `grid-template-columns` at all. Restate the grid/flex properties inside the breakpoint that sets `display` (Armstrong call bar, 2026-10-07).
+
+## 32. Element IDs from HTML land as custom attributes
+
+`<section id="proof">` in `html-to-page` becomes a custom `id` attribute, not the element's ID control. Move it to `settings.advanced.id` and clear `attributes` with `edit-post` (§19).
+
+## 33. Site-wide JS: Custom Code slots, pushed from a local file
+
+Site JS (sliders, motion) goes in Breakdance Settings > Custom Code: `header_code` for raw `<style>` that needs at-rules or media queries the stylesheet importer drops (`@view-transition`, `prefers-reduced-motion`), and `footer_code` for scripts. Keep the source in `<slug>/build/js/`. Self-host libraries (GSAP, Lenis) in `uploads/<prefix>-js/` with `defer`, and put inline code inside a `DOMContentLoaded` listener so it runs after the deferred files. For anything over a few hundred bytes, don't paste it into `set-settings`. Instead scp the file to the site user and run `wp eval-file` with `update_option('breakdance_breakdance_settings_tracking_code_footer', json_encode($str))` (or `_header`). Breakdance stores both options as JSON-encoded strings (Armstrong, 2026-10-07).
+
+## 34. ImageComparison isn't accessible: use the custom before/after slider
+
+Breakdance's ImageComparison renders background-image divs: no `alt`, no keyboard support. Use two FImage elements in a `.<prefix>-ba` frame (after first, before on top with `clip-path: inset(0 calc(100% - var(--pos)) 0 0)`), plus a small script. A native `input[type=range]` (opacity 0, `pointer-events: none`) handles keyboard and screen readers, pointer events on the frame handle drag and tap, and `touch-action: pan-y` keeps vertical scrolling. Reference implementation: `Website-build/armstrongdetailing/build/js/aamd-ba.js` + the `.aamd-ba` block in `build/css/components.css`.
+
+## 35. Loop empty states need a Global Block
+
+PostsLoop's "when empty" (`content.repeated_block.advanced.when_empty`) takes a Global Block ID. Without one, a search with no hits renders a blank section. Create the block (`create-reusable-global-block` + `html-to-page`) and set it on every archive/search loop.
+
+## 36. Single article template: `.note` and `.update` in the content area
+
+Two unprefixed utility classes (§1 test: same job on any site), styled only inside the single-post template's content area, so they never leak into pages:
+
+- **`.note`**: a comment or note under something, such as a caption-style remark below a table. Goes on the paragraph itself.
+- **`.update`**: an update added to an existing article. One paragraph: put the class on the paragraph. More than one paragraph: wrap the paragraphs in a group (`<div class="update">`) and put the class on the group, not on each paragraph.
+
+Scope both through the content-area wrapper in the template (e.g. `.<prefix>-article__content .note`). Style the `.update` group so it reads as one block whatever it holds (headings, lists, several paragraphs), not as separately boxed paragraphs (Vanessa, 2026-10-25).
+
+## 37. H1 first in the DOM — hero images and overlays come after the content
+
+AI answer engines (ChatGPT search via Bing, Perplexity) don't read the whole page. They read a stored summary built from roughly the first 200 words of extracted text, and an image's alt text counts as words. A hero image placed before the H1 makes the photo description the first thing in that summary, ahead of the heading, the lede and the brand name. FanOutFox caught this on 100up (2026-10-31): ChatGPT's cached snippet of /off-grid-installation/ started with "Image: Ground-mounted solar panel array…".
+
+Rule for every hero / above-the-fold section:
+- **DOM order:** H1 → lede → CTA/actions, then the image and overlay elements **last** in the section. Get the visual stacking from CSS, not source order: section `position:relative`, image and overlay `position:absolute; inset:0` with `z-index` 0/1, content wrapper `position:relative; z-index:2`. Moving the elements then costs nothing visually.
+- **Keep meaningful alt text** on real photography. Don't fall back to `alt=""` to dodge the problem: once the DOM order is right, the alt no longer leads the summary. Never leave the alt *missing*: Breakdance drops the attribute when the media-library alt is empty, and screen readers then read the filename. Check the featured image's alt whenever a hero is bound to `post_featured_image`.
+- **Name the brand in the first ~100 words of body text** (H1, lede or first paragraph), so the extracted summary names the business. On sites with tuned copy (NeuronWriter on 100up), propose the wording; don't rewrite.
+- **Verify on the rendered front end:** strip script/style/header/nav, render images as `[Image: alt]`, and check that no `<img>` comes before the `<h1>` and that the brand appears in the first 200 words. A shared hero global block fixes every page in one edit (100up: block 4727).
+
+## 38. Enquiry and quote forms: tick "SCOS: Save lead"
+
+Stated by Vanessa 2026-11-28. Every enquiry or quote form gets the Breakdance action **"SCOS: Save lead"** under Actions After Submit (slug `scos_save_lead`). Newsletter, job-application, login, search and Woo forms don't. The action is what makes a submission a lead; no tick, no lead.
+
+**Why:** since SCOS #319 (2026-11-28), `generate_lead` is sent server-side over the GA4 Measurement Protocol, triggered by a row in the SCOS lead table (`scos_lead_recorded`). Only forms with the action write that row, and only after Breakdance's honeypot, CSRF, reCAPTCHA and field validation pass. Once `se_ga4_mp_api_secret` is set (Analytics settings), the browser stops firing `generate_lead`, so **a form without the action sends no `generate_lead` at all** — the conversion silently disappears from GA4. Before the secret is set, the browser falls back to firing on Breakdance form success, which hides a missing tick until the day the secret goes in.
+
+**How to apply:**
+- Needs the SCOS Agentic module on (it registers the action). If the action isn't offered in the form's actions list, check that module before anything else.
+- Add the action with `edit-post` on the form element (see the form-edit memory: edit-post keeps the dynamic meta), and keep the existing email/webhook actions alongside it.
+- Verify per form: `Lead_Store::form_saves_leads( $post_id, $form_id )` via `wp eval` returns true, or read `actions.actions` in the form settings for `scos_save_lead`. The Agentic settings screen also warns when the site's enquiry form doesn't save leads.
+- After setting the MP secret on a site, audit every enquiry/quote form (pages, popups, global blocks, templates) for the tick, then submit one test and check it lands in the lead table and GA4 DebugView/Realtime.
+- Source: SCOS `site-essentials/Modules/Agentic/Lead_Form_Action.php`, `Modules/Analytics/GA4_Server_Events.php`.
+
+## 39. Every site: `code` tag selector with `word-break: break-all`
+
+Stated by Vanessa 2026-11-30. Every Breakdance site carries a **tag** selector `code` (compiles to `code{…}`, not the class `.code`) with at least:
+
+```css
+%%SELECTOR%% { word-break: break-all; }
+```
+
+**Why:** long unbroken strings in `<code>`, such as the SCOS enquiry prefill URLs on "For AI Agents" pages (`/contact/#scos-enquiry&name=NAME…&access_notes=ACCESS_NOTES`), don't wrap and blow out the layout on mobile.
+
+**How to apply:**
+- Fresh site: `breakdance-insert-stylesheet` with `code { word-break: break-all; }`. Breakdance stores it as `:selector {…}`, which is the same thing as `%%SELECTOR%%`. No connector yet? Call the same ability over WP-CLI (see `new-wp-site` step 4b).
+- Before adding, check `get-css-selectors` for an existing `code` selector at **any nesting level**. If a tag `code` already exists, add the property to it rather than duplicating it. `insert-stylesheet` replaces a selector's whole rule, so merge in the existing properties. A **class** `code` (`.code`) is a different selector: leave it and add the tag one beside it (Armstrong and Daylesford have both).
+- Nested rules like `x > & code` inherit the global rule; only add `word-break` to them if they override it.
+- Verify: `wp-content/uploads/breakdance/css/selectors.css` contains `code{word-break:break-all}` exactly once.
+- Fleet rollout done 2026-11-30 on every site except pawsforsupport (connector not signed in, no SSH).
+
+## 40. Brighter BD Elements — replace retired ones, handle SCOS elements with care
+
+### Plugin versions differ between sites
+
+Around 12 client sites run the Brighter BD Elements plugin, and they aren't on the same version. Versions were never tracked properly in the plugin, so the header comment and version number don't reliably tell you what code a site is running. Don't assume a site matches the git repo (`brighterwebsites/bd-brighter-elements`), or that two sites match each other. Bringing every site up to the current version isn't practical: it would mean diffing roughly 12 installs by hand. So the working rule is to converge each site *as you touch it*, not all at once.
+
+### Current vs retired elements
+
+Current. These are fine to use on new builds and rebuilds:
+
+- `Scos_*` (Aggregate Review, Breadcrumbs, FAQs, Review Card, TL;DR). They output SCOS data and schema, so there's no fundamental equivalent. See the cautions below.
+- `Accordion_Content_Extended`
+- `TableRows`, `Table_Cell`, `Table_Text`
+- `Text_Extended`
+
+**Retired. Never place these:** `Definition`, `Definitions_Box`, `Description_Text`, `Extended_Wrapper`, `Section_Simple`, `Summary`.
+- Fundamental elements replaced them.
+- From plugin v0.3.5 they're hidden from the builder's Add panel (`addPanelRules => ['alwaysHide' => true]`), but they stay registered so existing pages keep rendering.
+- Sites on older plugin versions will still show them in the Add panel.
+- MCP element lookups may still list them on any version.
+
+### When you find a retired element on a page — replace it with fundamentals
+
+This is the default, not an option. Don't restyle a retired element in place, even when the block works. Its CSS and markup depend on whichever plugin version that site happens to have, so any fix only holds for that one site.
+
+1. Note the element's current visual result (screenshot or render) and the classes and selectors it carries.
+2. Rebuild the block from fundamental elements. Apply the existing role-named classes only if section 9's "check before reusing a class" passes. Otherwise create a fresh role-named class.
+3. Delete the retired element in the same pass, so the page never holds both versions.
+4. Verify the result against the original render, then purge LiteSpeed.
+
+Track progress per site with selector folders or collections, not with naming (section 1).
+
+**Only delete a retired element's folder from a site's plugin once nothing on that site uses it any more.** Deleting it breaks every page that still contains one.
+
+### SCOS elements — check the live version before styling
+
+The `Scos_*` elements also differ between sites. Their HTML structure and default CSS have changed between plugin versions, and some design-panel controls don't work on some versions. **Review Card** and **FAQs** have changed the most. Before editing their design-panel options or targeting them with selectors:
+
+1. **Read the rendered markup on *this* site.** Render the page, or call `preview-element`, and read the actual classes and nesting. Don't write selectors from the git repo's `html.twig`, or from another site's markup.
+2. **Read that site's element default CSS** (`element_default_css`). It may differ from the repo's `default.css`.
+3. **Don't trust a design-panel control just because it exists.** After changing one, check the rendered CSS to confirm it actually took effect. If it didn't, style through a selector scoped to the element's real rendered classes, and note the broken control for the plugin backlog.
+4. **Don't copy SCOS selectors between sites** without repeating steps 1–2 on the target site. A selector written for one version's structure can match nothing on another version, or match the wrong thing.
+
+*This section is an interim note. Revisit it once the plugin has a reliable version marker and the sites have been brought onto a known version.*
