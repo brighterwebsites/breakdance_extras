@@ -511,3 +511,30 @@ The `Scos_*` elements also differ between sites. Their HTML structure and defaul
 4. **Don't copy SCOS selectors between sites** without repeating steps 1–2 on the target site. A selector written for one version's structure can match nothing on another version, or match the wrong thing.
 
 *This section is an interim note. Revisit it once the plugin has a reliable version marker and the sites have been brought onto a known version.*
+
+## 41. Mobile overflow: wrap long words, cap fixed widths
+
+Stated by Vanessa 2026-12-18, after phone screenshots of the Brighter Websites staging site. A long email in a contact card and a `nowrap` label made the page wider than the screen. That shifted everything sideways, and content was clipped at both edges. Her phone uses larger system text, which our 375px checks didn't reproduce.
+
+**Word-break wrapping, every site.** Add these global selectors (via `insert-stylesheet`) so long words, emails and URLs wrap instead of pushing the layout wider:
+
+```css
+:where(h1, h2, h3, h4, h5, h6, p, li, dd, dt, blockquote, figcaption, label, td, th) { overflow-wrap: break-word; }
+:where(a) { overflow-wrap: anywhere; }
+```
+
+- `:where()` keeps their specificity at zero, so any component rule still wins.
+- Links get `anywhere` because `break-word` doesn't lower a flex item's minimum width. An email inside a flex column still overflows with `break-word` alone.
+- `<code>` keeps its own rule (§39).
+
+**`max-width: 100%` on anything with a fixed or minimum width.** Whenever a selector sets `width`, `min-width` or `flex-basis` in px/rem, also set `max-width: 100%`. Also add the global selector `:where(img, video, iframe, svg, input, select, textarea) { max-width: 100%; }`. A flex or grid child that holds text also gets `min-width: 0`, because its default `min-width: auto` stops it shrinking below its longest word.
+
+**`white-space: nowrap` needs a phone override.** Mono labels, arrow links and card bars often use `nowrap`. Add a `@media (max-width: 767px)` rule that sets `white-space: normal` (plus `flex-wrap: wrap` on flex bars).
+
+**How to test.** Emulating 375px isn't enough. At 360px, scale up the fonts in the console to mimic large system text:
+
+```js
+[...document.querySelectorAll('body *')].forEach(e => e.style.setProperty('font-size', parseFloat(getComputedStyle(e).fontSize) * 1.3 + 'px', 'important'))
+```
+
+Then compare `innerWidth` with `document.documentElement.clientWidth`. If `innerWidth` is larger, something is overflowing. Find the elements whose `getBoundingClientRect().right` is past `clientWidth`, ignoring the off-canvas menu and inactive slider slides.
