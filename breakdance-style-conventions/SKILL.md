@@ -55,6 +55,16 @@ Check which kind each font is before counting. Don't add a third file even for a
 
 *Updated 2026-10-08 (was "max 2 styles, weight counts as a style"): the cap exists for preloading, and a variable font's weights cost no extra preload.*
 
+**The menu counts as above the fold.** Match the menu's font family and weight to the hero lede, so the nav adds no third file and every ATF font can still be preloaded (stated by Vanessa 2026-12-17).
+
+### Font selection and setup (design stage)
+
+Stated by Vanessa 2026-12-17.
+- **Favour variable fonts when a family will be used in many styles.** Count the weights, plus italic and any other styles, that individual URLs are likely to use. Past roughly 6, a variable font (one file for the whole range) beats a static family (one file per style).
+- **Self-host fonts where possible.** Starting on Google Fonts is fine, but plan to switch to locally installed files.
+- **Fonts are always tokens.** At minimum `--ff-heading` and `--ff-body` (§10 naming), registered as `font_family` variables (§29).
+- **Selectors set `font-family` through the token, never the family name.** Then switching from Google Fonts to local files, or changing a font, is one edit to the token, not a hunt through every selector.
+
 ## 5. Third-party/infrastructure classes — leave untouched
 
 Classes written by a plugin for its own tracking/function — Google Analytics data-attribute selectors and `ga-*` prefixed selectors, LiteSpeed Cache's lazy-load-control classes, etc. — are a separate category. Don't rename them, fold them into the site prefix, or reclassify them as utilities; leave exactly as found. If unsure whether something's plugin-native vs. design-system, ask — they can look like genuine one-off utilities at a glance.
@@ -329,9 +339,9 @@ Stated by Vanessa 2026-10-07. Phone, email, business name and similar facts live
 
 Stated by Vanessa 2026-10-07: placeholder and real images go in Breakdance's fundamental Image element (the AI-preferred image element; confirm its slug with `get-element-slugs`, and check which element `html-to-page` maps a plain `<img>` to, on first use per site), never as a CSS background (§3) or a custom wrapper. Placeholders are real `<img>` elements with final dimensions, `alt` and loading/fetchpriority set, so replacing one later is only a media swap.
 
-`html-to-page` maps a plain `<img>` to, on first use per site), never as a CSS background (§3) or a custom wrapper. Placeholders are real `<img>` elements with final dimensions, `alt` and loading/fetchpriority set, so replacing one later is only a media swap.
-
 `html-to-page` maps a plain `<img>` to `EssentialElements\FImage` (confirmed on Armstrong, 2026-10-07), but as `from: url` with **`lazy_load: true`**, whatever `loading` attribute the HTML had. Afterwards, re-point every image to the media library with `edit-post` (`content.image = {from: "media_library", media: {id}, alt: "from_media_library", lazy_load: false}` for above-the-fold images, `true` below), and clear the leftover `width`/`height` attributes. The library form gives srcset and real alt text.
+
+**Every image gets `width` and `height`** (stated by Vanessa 2026-12-17), so Lighthouse doesn't flag missing dimensions and the browser can reserve the space (no layout shift). Use the image's real pixel size for the attributes. When CSS scales the image or crops it with `object-fit: cover`, keep the attributes and let CSS do the sizing (`height: auto` for a scaled image, the container's size for a cover image). After clearing the leftover custom attributes above, check the rendered `<img>` still carries `width` and `height` from the media library; if not, add them back as attributes.
 
 ## 26. `html-to-page` stores `&` as the literal text `&amp;`
 
